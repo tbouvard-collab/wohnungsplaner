@@ -1,0 +1,15 @@
+{
+  "name": "Wohnungsplaner",
+  "short_name": "Wohnung",
+  "description": "Grundriss laden, Möbel in echten Massen platzieren, 3D-Rundgang und Zügelliste.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#15181b",
+  "theme_color": "#15181b",
+  "lang": "de-CH",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
