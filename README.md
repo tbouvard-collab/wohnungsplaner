@@ -35,6 +35,17 @@ Nach dem ersten Öffnen funktioniert die App auch ohne Internet.
    - Liste zum Kaufen und Verkaufen
    - Video vom Rundgang (in der 3D-Ansicht)
 
+## Bildqualität und externe Programme
+
+- **3D-Ansicht:** Unter «Tageszeit» stellst du den Sonnenstand ein. Damit die Sonne aus der richtigen Richtung kommt, trägst du im Abschnitt «Grundriss» bei «Norden im Plan» ein, wo im Plan Norden liegt.
+- **Bild (hohe Qualität):** speichert die aktuelle Ansicht als PNG in Full HD.
+- **3D-Modell für Blender (GLB)** und **Blender-Skript** (unter «Export»): Damit öffnest du die ganze Wohnung samt Kamerafahrt in [Blender](https://www.blender.org/) und renderst sie fotorealistisch mit Cycles. So geht's:
+  1. Das Skript in Blender im Reiter «Scripting» öffnen.
+  2. Im Skript den Pfad zur GLB-Datei eintragen.
+  3. Das Skript ausführen.
+  4. «Render Animation» starten.
+- Die GLB-Datei lässt sich auch in **Twinmotion** oder **D5 Render** öffnen. Beide sind für Privatpersonen gratis.
+
 ## Daten sichern und übertragen
 
 Die Daten liegen nur im Browser des jeweiligen Geräts. Löscht man die Browserdaten, sind sie weg. Deshalb:

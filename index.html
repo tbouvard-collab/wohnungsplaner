@@ -148,6 +148,9 @@ dialog p{margin:0;color:var(--mut);font-size:14px}
    <div id="t3">
     <button class="sm" id="walk">Rundgang</button>
     <button class="sm" id="vid">Video erstellen</button>
+    <button class="sm" id="shot">Bild (hohe Qualität)</button>
+    <button class="sm" id="aiph">KI-Foto vorbereiten</button>
+    <label class="chk" title="Sonnenstand" style="gap:6px">Tageszeit <input type="range" id="hour" min="6" max="21" step="0.5" value="14" style="width:90px"> <span id="hourv">aus</span></label>
     <label class="chk" title="Sichtwinkel (horizontal) für Rundgang und Video" style="gap:6px">Sichtwinkel <input type="range" id="fov" min="60" max="130" step="5" value="100" style="width:110px"> <span id="fovv">100°</span></label>
     <select id="room" aria-label="Raum" style="width:auto;display:none"></select>
     <button class="sm" id="realf">Boden: Plan</button>
@@ -216,6 +219,7 @@ dialog p{margin:0;color:var(--mut);font-size:14px}
     </div>
     <p class="muted" id="bginfo" style="margin:0"></p>
     <button class="sm" id="aiRec">Wände, Türen, Fenster und Räume mit Claude erkennen</button>
+    <label>Norden im Plan (Grad, 0 = oben, 90 = rechts) <input type="number" id="north" value="0" step="5"></label>
     <label>Deckkraft Grundriss <input type="range" id="op" min="10" max="100" value="85"></label>
     <div class="g2">
      <label>Raumhöhe cm <input type="number" id="wallH" min="100" value="250"></label>
@@ -240,6 +244,8 @@ dialog p{margin:0;color:var(--mut);font-size:14px}
     <button class="sm" id="xCopy">Daten kopieren</button>
     <button class="sm" id="xImp">Daten einfügen</button>
     <button class="sm" id="xZug">Zügelliste (PDF)</button>
+    <button class="sm" id="xGlb">3D-Modell für Blender (GLB)</button>
+    <button class="sm" id="xBl">Blender-Skript</button>
     <button class="sm" id="xKauf">Kaufen / Verkaufen (PDF)</button>
     <button class="sm" id="xBak">Sicherung speichern</button>
     <button class="sm" id="xRst">Sicherung laden</button>
@@ -588,6 +594,7 @@ function renderSide(){
    <label>Höhe über Boden (hängend) <input data-p="z0" type="number" inputmode="decimal" value="${it.z0||0}"></label>
    <label>Form <select data-p="k">${Object.entries(KINDS).map(([k,v])=>`<option value="${k}" ${k===it.k?'selected':''}>${v}</option>`).join('')}</select></label>
    ${(()=>{const iv=S.inv.find(q=>q.id===it.id);return iv?`<label>Inventar-Status <select id="sInv">${Object.entries(STAT).map(([k,v])=>`<option value="${k}" ${k===(iv.status||'mit')?'selected':''}>${v}</option>`).join('')}</select></label>`:'<button class="sm" id="sAddInv">Ins Inventar aufnehmen</button>'})()}
+   ${AS?`<div class="row"><button class="sm" id="sGlb">${it.model?'3D-Modell ersetzen':'3D-Modell (GLB) laden'}</button>${it.model?'<button class="sm" id="sGlbX">3D-Modell entfernen</button>':''}<input type="file" id="glbfile" accept=".glb,model/gltf-binary" hidden></div>`:''}
    <div class="row"><button class="sm" id="sR">Drehen 90°</button>${it.k==='door'?'<button class="sm" id="sM">Spiegeln</button>':''}<button class="sm" id="sD">Duplizieren</button><button class="sm" id="sX">Löschen</button></div>
    <div id="why"></div></div>`;
    box.querySelectorAll('[data-p]').forEach(inp=>{
@@ -598,6 +605,10 @@ function renderSide(){
    $('#sR').onclick=()=>{pushU();it.r=(it.r+90)%360;commit()};
    if($('#sM'))$('#sM').onclick=()=>{pushU();it.m=it.m?0:1;commit()};
    $('#sD').onclick=()=>dup(it);
+   if($('#sGlb')){$('#sGlb').onclick=()=>$('#glbfile').click();$('#glbfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!AS)return;toast('3D-Modell wird hochgeladen …');
+    try{const r=await AS.upload(new File([f],f.name,{type:'model/gltf-binary'}));const o=items().find(i=>i.id===sel);if(!o)return;pushU();o.model=r.id;const iv=S.inv.find(q=>q.id===o.id);if(iv){iv.model=r.id;saveInv()}$('#selbox').dataset.k='';commit();toast('3D-Modell übernommen. Es wird auf die Masse des Möbels skaliert.')}
+    catch(err){toast((err&&err.message?err.message+' ':'')+'Tipp: Schick die GLB-Datei an Claude, dann wird sie eingebunden.')}}}
+   if($('#sGlbX'))$('#sGlbX').onclick=()=>{const o=items().find(i=>i.id===sel);if(!o)return;pushU();delete o.model;const iv=S.inv.find(q=>q.id===o.id);if(iv){delete iv.model;saveInv()}$('#selbox').dataset.k='';commit()};
    if($('#sInv'))$('#sInv').onchange=e=>{const iv=S.inv.find(q=>q.id===it.id);if(iv){iv.status=e.target.value;saveInv();render()}};
    if($('#sAddInv'))$('#sAddInv').onclick=()=>{const o=items().find(i=>i.id===sel);if(!o)return;S.inv.push({id:o.id,n:o.n,w:o.w,d:o.d,h:o.h,k:o.k,c:o.c,f:o.f||0,z0:o.z0||0,status:'mit'});saveInv();$('#selbox').dataset.k='';render()};
    $('#sX').onclick=()=>{pushU();V().items=items().filter(i=>i!==it);sel=null;commit()};
@@ -646,7 +657,7 @@ function add(it){
 /* ---------- Varianten ---------- */
 function newVar(name,items=[]){const id='v'+Date.now().toString(36);S.vars[id]={name,order:Date.now(),note:'',items,apt:S.apt};S.cur=id;sel=null;saveVar(id);return id}
 function pickCur(){let pref=null;try{pref=localStorage.getItem('mp-cur')}catch(e){}const vs=aptVars();S.cur=(S.vars[pref]&&aptOf(S.vars[pref])===S.apt)?pref:(vs[0]?vs[0][0]:null)}
-function syncCfgInputs(){[['op',S.cfg.op??85],['wallH',S.cfg.wallH],['wallT',S.cfg.wallT]].forEach(([k,v])=>{const e=$('#'+k);if(e&&document.activeElement!==e)e.value=v});const n=$('#notes');if(n&&document.activeElement!==n)n.value=S.cfg.notes||''}
+function syncCfgInputs(){[['op',S.cfg.op??85],['wallH',S.cfg.wallH],['wallT',S.cfg.wallT],['north',S.cfg.north||0]].forEach(([k,v])=>{const e=$('#'+k);if(e&&document.activeElement!==e)e.value=v});const n=$('#notes');if(n&&document.activeElement!==n)n.value=S.cfg.notes||''}
 function setApt(a){if(!S.cfgs[a])S.cfgs[a]=freshCfg();S.apt=a;S.cfg=S.cfgs[a];try{localStorage.setItem('mp-apt',a)}catch(x){}sel=null;selWall=null;undo=[];redo=[];draft=null;measure=null;cal=null;RECOG=null;pickCur();if(!S.cur)newVar('Variante A');syncCfgInputs();fillRooms();mode='select';document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode==='select'));
  if(is3d&&WK.on)setWalk(false);loadBg().then(()=>{fit();if(is3d){build3d();top3d()}});render()}
 $('#aptsel').onchange=async e=>{const v=e.target.value;if(v==='__new'){e.target.value=S.apt;newApt();return}if(v==='__ren'){e.target.value=S.apt;const r=await ask('Wohnung umbenennen','',[{l:'Name',v:aptName(S.apt)}],'Speichern');if(r&&r[0]){S.apts[S.apt]={...(S.apts[S.apt]||{order:Date.now()}),name:r[0]};saveApt(S.apt);render()}return}
@@ -768,7 +779,7 @@ async function set3d(on){
  if(!on){render();return}
  if(!T){
   $('#hint').textContent='3D wird geladen …';
-  try{const b='https://cdn.jsdelivr.net/npm/three@0.147.0/';await loadScript(b+'build/three.min.js');await loadScript(b+'examples/js/controls/OrbitControls.js');try{for(const f of['shaders/CopyShader','shaders/SSAOShader','shaders/GammaCorrectionShader','shaders/FXAAShader','math/SimplexNoise','postprocessing/Pass','postprocessing/ShaderPass','postprocessing/EffectComposer','postprocessing/SSAOPass'])await loadScript(b+'examples/js/'+f+'.js')}catch(e){}}
+  try{const b='https://cdn.jsdelivr.net/npm/three@0.147.0/';await loadScript(b+'build/three.min.js');await loadScript(b+'examples/js/controls/OrbitControls.js');try{for(const f of['shaders/CopyShader','shaders/SSAOShader','shaders/GammaCorrectionShader','shaders/FXAAShader','math/SimplexNoise','postprocessing/Pass','postprocessing/ShaderPass','postprocessing/EffectComposer','postprocessing/SSAOPass','shaders/LuminosityHighPassShader','postprocessing/UnrealBloomPass','environments/RoomEnvironment','exporters/GLTFExporter','loaders/GLTFLoader'])await loadScript(b+'examples/js/'+f+'.js')}catch(e){}}
   catch(e){$('#hint').textContent='3D konnte nicht geladen werden.';return}
   init3d();$('#hint').textContent='Ziehen dreht · Rechtsklick oder zwei Finger verschieben · Mausrad zoomt';
  }
@@ -780,11 +791,12 @@ function init3d(){
  const sc=new THREE.Scene();sc.background=new THREE.Color(matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'?0x15181b:0xeef0ec);
  const cam=new THREE.PerspectiveCamera(50,1,5,20000);
  const ctl=new THREE.OrbitControls(cam,r.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI/2-.02;
- sc.add(new THREE.HemisphereLight(0xffffff,0x8a8578,.5));const amb=new THREE.AmbientLight(0xfff4e6,0);sc.add(amb);
+ let envOk=false;try{if(THREE.RoomEnvironment){const pm=new THREE.PMREMGenerator(r);const re=new THREE.RoomEnvironment();re.traverse(q=>{if(q.isLight)q.intensity*=.22;if(q.material&&q.material.isMeshBasicMaterial)q.material.color.multiplyScalar(.22)});sc.environment=pm.fromScene(re,.04).texture;envOk=true}}catch(e){}
+ sc.add(new THREE.HemisphereLight(0xffffff,0x8a8578,envOk?.3:.5));const amb=new THREE.AmbientLight(0xfff4e6,0);sc.add(amb);
  const sun=new THREE.DirectionalLight(0xffffff,.55);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.6;sc.add(sun);sc.add(sun.target);
  const grp=new THREE.Group();sc.add(grp);
  let raf=0,lt=performance.now();const loop=()=>{raf=requestAnimationFrame(loop);const now=performance.now(),dt=Math.min(.05,(now-lt)/1000);lt=now;if(!is3d)return;if(T.tour)T.tour(now);else if(WK.on)walkStep(dt);else ctl.update();T.draw()};
- let comp=null,ssao=null,fxaa=null;try{if(THREE.SSAOPass&&THREE.EffectComposer){comp=new THREE.EffectComposer(r);ssao=new THREE.SSAOPass(sc,cam,640,480);ssao.kernelRadius=22;comp.addPass(ssao);comp.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));fxaa=new THREE.ShaderPass(THREE.FXAAShader);comp.addPass(fxaa)}}catch(e){comp=null}
+ let comp=null,ssao=null,fxaa=null;try{if(THREE.SSAOPass&&THREE.EffectComposer){comp=new THREE.EffectComposer(r);ssao=new THREE.SSAOPass(sc,cam,640,480);ssao.kernelRadius=22;comp.addPass(ssao);if(THREE.UnrealBloomPass)comp.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(640,480),.22,.3,.985));comp.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));fxaa=new THREE.ShaderPass(THREE.FXAAShader);comp.addPass(fxaa)}}catch(e){comp=null}
  T={r,sc,cam,ctl,grp,sun,amb,tex:null,texURL:null,hq:false,draw(){if(comp&&(WK.on||T.hq)){const R=cam.far-cam.near;ssao.minDistance=.4/R;ssao.maxDistance=45/R;comp.render()}else r.render(sc,cam)},resize(){const w=el.clientWidth,h=el.clientHeight;r.setSize(w,h);cam.aspect=w/h;if(WK.on)cam.fov=fovV(cam.aspect);cam.updateProjectionMatrix();T.sizeComp()},sizeComp(){if(!comp)return;const v=r.getSize(new THREE.Vector2()),pr=r.getPixelRatio();comp.setPixelRatio(pr);comp.setSize(v.x,v.y);fxaa.material.uniforms.resolution.value.set(1/(v.x*pr),1/(v.y*pr))}};loop();
  T.resize();
 }
@@ -821,6 +833,7 @@ function fixture3d(f,b0,top){const n=(f.n||'').toLowerCase(),r=f.r;if(!/^(wc|was
   [[ox,(W.s?1:-1)*r[3]/2,0],[(W.e?1:-1)*r[2]/2,oz,1]].forEach(([x,z,k])=>{const fl=A(new THREE.CylinderGeometry(3,3,1,14),rm,x,196,z);fl.rotation[k?'z':'x']=Math.PI/2});
   const hx=W.e?r[2]/2-3:-r[2]/2+3,hz=W.s?r[3]/2-25:-r[3]/2+25;A(new THREE.CylinderGeometry(1,1,120,10),cr,hx,135,hz);A(new THREE.CylinderGeometry(6,5,2,20),cr,hx+(W.e?-5:5),196,hz).rotation.z=Math.PI/2;Bx(6,6,12,cr,hx,100,hz);return G}
  return null}
+let EXPORTING=false;
 function build3d(){
  if(!T)return;const g=T.grp;
  while(g.children.length){const c=g.children.pop();c.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)[].concat(o.material).forEach(mm=>{if(mm!==T.floorMat)mm.dispose()})})}
@@ -836,7 +849,7 @@ function build3d(){
   for(let i=0;i<X.length-1;i++)for(let j=0;j<Y.length-1;j++){
    const cw=X[i+1]-X[i],chh=Y[j+1]-Y[j];if(cw<.5||chh<.5)continue;
    const cx=(X[i]+X[i+1])/2,cz=(Y[j]+Y[j+1])/2;if(!inFloor(cx,cz))continue;const geo=new THREE.PlaneGeometry(cw,chh),pos=geo.attributes.position,uv=geo.attributes.uv;
-   const wt=inW(cx,cz),real=WK.on||T.realFloor;for(let q=0;q<pos.count;q++){const px=cx+pos.getX(q),pz=cz-pos.getY(q);if(real)uv.setXY(q,wt?px/(S.cfg.tileSize||30):px/FM.w,wt?pz/(S.cfg.tileSize||30):pz/FM.h);else uv.setXY(q,(px-b.x)/b.w,1-(pz-b.y)/bh)}
+   const wt=inW(cx,cz),real=WK.on||T.realFloor||EXPORTING;for(let q=0;q<pos.count;q++){const px=cx+pos.getX(q),pz=cz-pos.getY(q);if(real)uv.setXY(q,wt?px/(S.cfg.tileSize||30):px/FM.w,wt?pz/(S.cfg.tileSize||30):pz/FM.h);else uv.setXY(q,(px-b.x)/b.w,1-(pz-b.y)/bh)}
    const fl=new THREE.Mesh(geo,real?(wt?texMat('fliesen.jpg',.6):texMat(FM.src,.7)):fm);fl.rotation.x=-Math.PI/2;fl.position.set(cx,levelAt(cx,cz),cz);fl.receiveShadow=true;g.add(fl);
   }
  }else{
@@ -848,25 +861,25 @@ function build3d(){
   edges.forEach(([x0,y0,dx,dy,L,nx,ny])=>{let run=null;const flush=()=>{if(!run)return;const hh=run.z-l.z,len=run.e-run.s,cx=x0+dx*(run.s+len/2),cy=y0+dy*(run.s+len/2);g.add(box(dx?len:1,hh,dy?len:1,sm,cx,l.z+hh/2,cy));run=null};
    for(let t=0;t<L;t+=st){const m=Math.min(L,t+st),px=x0+dx*(t+m)/2+nx*2,py=y0+dy*(t+m)/2+ny*2,nz=levelAt(px,py);if(nz>l.z&&!solidAt(px,py)){if(run&&run.z===nz)run.e=m;else{flush();run={s:t,e:m,z:nz}}}else flush()}flush()})})}
  (S.cfg.areas||[]).forEach(a=>{const r=a.r,dt=new THREE.TextureLoader().load('balkon.jpg',()=>{if(T)T.draw()});dt.wrapS=dt.wrapT=THREE.RepeatWrapping;dt.anisotropy=8;if('colorSpace'in dt)dt.colorSpace=THREE.SRGBColorSpace;else dt.encoding=THREE.sRGBEncoding;dt.repeat.set(r[2]/79,r[3]/29);const dm=new THREE.MeshStandardMaterial({color:0xffffff,map:dt,roughness:.8});g.add(box(r[2],4,r[3],'#8a8782',r[0]+r[2]/2,-2.1,r[1]+r[3]/2));const dp=new THREE.Mesh(new THREE.PlaneGeometry(r[2],r[3]),dm);dp.rotation.x=-Math.PI/2;dp.position.set(r[0]+r[2]/2,0,r[1]+r[3]/2);dp.receiveShadow=true;g.add(dp);if(a.screen){const sd=a.screen,hz=sd==='n'||sd==='s',L=hz?r[2]:r[3],SH=S.cfg.wallH,x=sd==='e'?r[0]+r[2]-2:sd==='w'?r[0]+2:r[0]+r[2]/2,z=sd==='s'?r[1]+r[3]-2:sd==='n'?r[1]+2:r[1]+r[3]/2,gl=new THREE.MeshStandardMaterial({color:0xcfe4e0,roughness:.35,transparent:true,opacity:.85}),al=new THREE.MeshStandardMaterial({color:0xb9bdc0,roughness:.4,metalness:.5});const pn=box(hz?L-8:1.6,SH-8,hz?1.6:L-8,gl,x,SH/2,z);pn.castShadow=false;g.add(pn);[[L,4,SH-2],[L,4,2],[4,SH,SH/2,-L/2+2],[4,SH,SH/2,L/2-2]].forEach(([a1,b1,y,o2=0])=>g.add(box(hz?a1:4,b1,hz?4:a1,al,hz?x+o2:x,y,hz?z:z+o2)));[.45,.72].forEach(f=>g.add(box(hz?L-8:1.8,.3,hz?1.8:L-8,'#9fb3b0',x,SH*f,z)))}if(a.rail){const gm=new THREE.MeshStandardMaterial({color:0xa7aeb2,roughness:.45,metalness:.45});a.rail.forEach(sd=>{const[x,z,w,d]=sd==='s'?[r[0]+r[2]/2,r[1]+r[3]-2,r[2],4]:sd==='n'?[r[0]+r[2]/2,r[1]+2,r[2],4]:sd==='e'?[r[0]+r[2]-2,r[1]+r[3]/2,4,r[3]]:[r[0]+2,r[1]+r[3]/2,4,r[3]],hz=w>d,L=hz?w:d,RH=100;g.add(box(hz?L:6,1.2,hz?6:L,gm,x,RH-.6,z));const nb=Math.round(L/11);for(let i=0;i<=nb;i++){const p=-L/2+1+i*(L-2)/nb;g.add(box(hz?1:4,RH-2,hz?4:1,gm,hz?x+p:x,(RH-2)/2,hz?z:z+p))}})}});
- (S.cfg.fixed||[]).forEach(f=>{if(f.h===0)return;const r=f.r,z=levelAt(r[0]+r[2]/2,r[1]+r[3]/2),b0=z+(f.z0||0),hh=Math.min(top,z+(f.h||S.cfg.wallH))-b0;const fx=fixture3d(f,b0,top)||built3d(f,b0,top,hh);if(fx){g.add(fx);return}if(/vormauer/i.test(f.n||'')&&hh>0){const b=box(r[2],hh,r[3],texMat('wandplatten.jpg',.25),r[0]+r[2]/2,b0+hh/2,r[1]+r[3]/2),uv=b.geometry.attributes.uv,dm=[[r[3],hh],[r[3],hh],[r[2],r[3]],[r[2],r[3]],[r[2],hh],[r[2],hh]];for(let q=0;q<24;q++){const fi=q>>2;uv.setXY(q,uv.getX(q)*dm[fi][0]/30,uv.getY(q)*dm[fi][1]/20)}g.add(b);return}if(hh>0)g.add(box(r[2],hh,r[3],f.c||'#c8ab80',r[0]+r[2]/2,b0+hh/2,r[1]+r[3]/2))});
+ (S.cfg.fixed||[]).forEach(f=>{if(f.h===0)return;const r=f.r,z=levelAt(r[0]+r[2]/2,r[1]+r[3]/2),b0=z+(f.z0||0),hh=Math.min(top,z+(f.h||S.cfg.wallH))-b0;const fx=fixture3d(f,b0,top)||built3d(f,b0,top,hh);if(fx){fx.name=f.n||'Einbau';g.add(fx);return}if(/vormauer/i.test(f.n||'')&&hh>0){const b=box(r[2],hh,r[3],texMat('wandplatten.jpg',.25),r[0]+r[2]/2,b0+hh/2,r[1]+r[3]/2),uv=b.geometry.attributes.uv,dm=[[r[3],hh],[r[3],hh],[r[2],r[3]],[r[2],r[3]],[r[2],hh],[r[2],hh]];for(let q=0;q<24;q++){const fi=q>>2;uv.setXY(q,uv.getX(q)*dm[fi][0]/30,uv.getY(q)*dm[fi][1]/20)}g.add(b);return}if(hh>0)g.add(box(r[2],hh,r[3],f.c||'#c8ab80',r[0]+r[2]/2,b0+hh/2,r[1]+r[3]/2))});
  (S.cfg.beams||[]).forEach(bm=>{if(top<=bm.uk)return;const r=bm.r;g.add(box(r[2],Math.min(top,S.cfg.wallH)-bm.uk,r[3],new THREE.MeshStandardMaterial({color:0xf3f1ec,roughness:.95}),r[0]+r[2]/2,(bm.uk+Math.min(top,S.cfg.wallH))/2,r[1]+r[3]/2))});
  const FRM=new THREE.MeshStandardMaterial({color:new THREE.Color('#f3f1ec'),roughness:.5}),RT=rauTex(),wm=new THREE.MeshStandardMaterial({color:new THREE.Color('#f3f1ec'),map:RT,bumpMap:RT,bumpScale:.6,roughness:.95}),WCM={},wcol=c=>WCM[c]||(WCM[c]=new THREE.MeshStandardMaterial({color:new THREE.Color(c),map:RT,bumpMap:RT,bumpScale:.6,roughness:1}));const wfm=w=>{const m=wcol(w.c);if(!w.face)return m;const a=[wm,wm,wm,wm,wm,wm];[...w.face].forEach(k=>a[{e:0,w:1,s:4,n:5}[k]]=m);return a};
  if(top>1)(S.cfg.openings||[]).forEach(o=>{const r=o.r,z=o.z||0,cx=r[0]+r[2]/2,cz=r[1]+r[3]/2,s0=Math.min(top,z+(o.sill||0)),h0=Math.min(top,z+o.head);const zb=wallBottom(r),owc=(S.cfg.wallColors||[]).find(w=>Math.abs(w.r[0]-r[0])<1&&Math.abs(w.r[1]-r[1])<1),om=owc?wfm(owc):wm;if(s0>zb+.5)g.add(wbox(r[2],s0-zb,r[3],om,cx,(zb+s0)/2,cz));if(top>h0+.5)g.add(wbox(r[2],top-h0,r[3],om,cx,(h0+top)/2,cz));if(o.closed&&h0>s0){const th=4,lf=box(r[2]>r[3]?r[2]:th,h0-s0,r[2]>r[3]?th:r[3],o.c||'#d8d2c6',cx,(s0+h0)/2,cz);g.add(lf);const hd=box(r[2]>r[3]?12:3,3,r[2]>r[3]?3:12,'#9aa0a6',cx+(r[2]>r[3]?r[2]/2-14:3),z+105,cz+(r[2]>r[3]?3:r[3]/2-14));g.add(hd)}
   if(!o.glass&&h0>s0+50){const hz=r[2]>r[3],L=hz?r[2]:r[3],Tk=(hz?r[3]:r[2])+3,H=h0-s0,jb=(a,h,y,off)=>g.add(box(hz?a:Tk,h,hz?Tk:a,FRM,hz?cx+off:cx,y,hz?cz:cz+off));jb(5,H,(s0+h0)/2,-L/2+2.5);jb(5,H,(s0+h0)/2,L/2-2.5);jb(L,5,h0-2.5,0)}
-  if(o.glass&&h0>s0){const gl=new THREE.Mesh(new THREE.BoxGeometry(r[2]>r[3]?r[2]:2,h0-s0,r[2]>r[3]?2:r[3]),new THREE.MeshStandardMaterial({color:0xbfe3f5,transparent:true,opacity:.28,roughness:.1}));gl.position.set(cx,(s0+h0)/2,cz);g.add(gl);const FW=6,FD=7,hz=r[2]>r[3],L=hz?r[2]:r[3],H=h0-s0,fr=(a,h,y,o)=>{const m=box(hz?a:FD,h,hz?FD:a,FRM,hz?cx+o:cx,y,hz?cz:cz+o);g.add(m)};fr(L,FW,s0+FW/2,0);fr(L,FW,h0-FW/2,0);const n=Math.max(1,Math.round(L/120));for(let k=0;k<=n;k++){const o=-L/2+k*L/n+(k==0?FW/2:k==n?-FW/2:0);fr(FW,H,(s0+h0)/2,o)}}});
+  if(o.glass&&h0>s0){const gl=new THREE.Mesh(new THREE.BoxGeometry(r[2]>r[3]?r[2]:2,h0-s0,r[2]>r[3]?2:r[3]),new THREE.MeshStandardMaterial({color:0xbfe3f5,transparent:true,opacity:.28,roughness:.1}));gl.name='Glas';gl.position.set(cx,(s0+h0)/2,cz);g.add(gl);const FW=6,FD=7,hz=r[2]>r[3],L=hz?r[2]:r[3],H=h0-s0,fr=(a,h,y,o)=>{const m=box(hz?a:FD,h,hz?FD:a,FRM,hz?cx+o:cx,y,hz?cz:cz+o);g.add(m)};fr(L,FW,s0+FW/2,0);fr(L,FW,h0-FW/2,0);const n=Math.max(1,Math.round(L/120));for(let k=0;k<=n;k++){const o=-L/2+k*L/n+(k==0?FW/2:k==n?-FW/2:0);fr(FW,H,(s0+h0)/2,o)}}});
  if(top>1){S.cfg.walls.forEach(w=>{const dx=w[2]-w[0],dy=w[3]-w[1],L=Math.hypot(dx,dy);if(L<1)return;const m=box(L+t,H,t,wm,(w[0]+w[2])/2,Z0+H/2,(w[1]+w[3])/2);m.rotation.y=-Math.atan2(dy,dx);g.add(m)});(S.cfg.blocks||[]).forEach(bk=>{const zb=wallBottom(bk),hh=top-zb,wc=(S.cfg.wallColors||[]).find(w=>Math.abs(w.r[0]-bk[0])<1&&Math.abs(w.r[1]-bk[1])<1);if(hh>0)g.add(wbox(bk[2],hh,bk[3],wc?wfm(wc):wm,bk[0]+bk[2]/2,zb+hh/2,bk[1]+bk[3]/2))})}
  items().forEach(it=>{
-  const o=furn(it);o.position.set(it.x,levelAt(it.x,it.y)+(it.z0||0),it.y);o.rotation.y=-rad(it.r);
+  const o=furn(it);o.name=it.n||'Moebel';o.position.set(it.x,levelAt(it.x,it.y)+(it.z0||0),it.y);o.rotation.y=-rad(it.r);
   
   g.add(o);
  });
  {const wm2=texMat('wandplatten.jpg',.25),th=Math.min(top,S.cfg.wallTileH||S.cfg.wallH),inR3=(r,x,y)=>x>r[0]&&x<r[0]+r[2]&&y>r[1]&&y<r[1]+r[3],wallAt=(x,y)=>(S.cfg.blocks||[]).some(b=>inR3(b,x,y))&&!(S.cfg.openings||[]).some(o=>inR3(o.r,x,y));
   if(th>1)(S.cfg.wet||[]).forEach(r=>{const z=levelAt(r[0]+r[2]/2,r[1]+r[3]/2);[[r[0],r[1],1,0,r[2],0,-1,0],[r[0],r[1]+r[3],1,0,r[2],0,1,Math.PI],[r[0],r[1],0,1,r[3],-1,0,Math.PI/2],[r[0]+r[2],r[1],0,1,r[3],1,0,-Math.PI/2]].forEach(([x0,y0,dx,dy,L,nx,ny,ry])=>{let run=null;const fl=()=>{if(!run)return;const len=run[1]-run[0],geo=new THREE.PlaneGeometry(len,th-z),uv=geo.attributes.uv;for(let q=0;q<uv.count;q++)uv.setXY(q,uv.getX(q)*len/30,uv.getY(q)*(th-z)/20);const m=new THREE.Mesh(geo,wm2);m.receiveShadow=true;const c=run[0]+len/2;m.position.set(x0+dx*c-nx*0.6,z+(th-z)/2,y0+dy*c-ny*0.6);m.rotation.y=ry;g.add(m);run=null};
    for(let t=0;t<L;t+=5){const mm=Math.min(L,t+5),px=x0+dx*(t+mm)/2+nx*3,py=y0+dy*(t+mm)/2+ny*3;if(wallAt(px,py)){if(run)run[1]=mm;else run=[t,mm]}else fl()}fl()});(S.cfg.openings||[]).forEach(o=>{if(o.glass)return;const q=o.r,hd=z+(o.head||205);if(hd>=th-1)return;const ov=(a0,a1,b0,b1)=>Math.min(a1,b1)-Math.max(a0,b0)>1;let P=null;if(Math.abs(q[0]+q[2]-r[0])<1&&ov(q[1],q[1]+q[3],r[1],r[1]+r[3]))P=[r[0]+.6,q[1]+q[3]/2,q[3],Math.PI/2];else if(Math.abs(q[0]-r[0]-r[2])<1&&ov(q[1],q[1]+q[3],r[1],r[1]+r[3]))P=[r[0]+r[2]-.6,q[1]+q[3]/2,q[3],-Math.PI/2];else if(Math.abs(q[1]+q[3]-r[1])<1&&ov(q[0],q[0]+q[2],r[0],r[0]+r[2]))P=[q[0]+q[2]/2,r[1]+.6,q[2],0];else if(Math.abs(q[1]-r[1]-r[3])<1&&ov(q[0],q[0]+q[2],r[0],r[0]+r[2]))P=[q[0]+q[2]/2,r[1]+r[3]-.6,q[2],Math.PI];if(!P)return;const hh2=th-hd,geo=new THREE.PlaneGeometry(P[2],hh2),uv=geo.attributes.uv;for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*P[2]/30,uv.getY(k)*hh2/20);const m=new THREE.Mesh(geo,wm2);const vert=P[3]===Math.PI/2||P[3]===-Math.PI/2;m.position.set(vert?P[0]:P[0],hd+hh2/2,vert?P[1]:P[1]);m.rotation.y=P[3];g.add(m)})})}
- if(WK.on&&top>=S.cfg.wallH-1){const ce=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0+100,y1-y0+100),mat('#f6f4ef'));ce.rotation.x=Math.PI/2;ce.position.set((x0+x1)/2,S.cfg.wallH,(y0+y1)/2);g.add(ce)}
+ if((WK.on||EXPORTING)&&top>=S.cfg.wallH-1){const ce=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0+100,y1-y0+100),mat('#f6f4ef'));ce.rotation.x=Math.PI/2;ce.position.set((x0+x1)/2,S.cfg.wallH,(y0+y1)/2);g.add(ce)}
  T.amb.intensity=WK.on?.35:0;
  const cx=(x0+x1)/2,cz=(y0+y1)/2,R=Math.max(x1-x0,y1-y0);
- T.sun.position.set(cx-R*.4,R*1.2,cz-R*.6);T.sun.target.position.set(cx,0,cz);
+ setSun(cx,cz,R);
  const sc=T.sun.shadow.camera;sc.left=-R;sc.right=R;sc.top=R;sc.bottom=-R;sc.near=10;sc.far=R*4;sc.updateProjectionMatrix();
 }
 
@@ -890,10 +903,10 @@ function built3d(f,b0,top,hh){const n=(f.n||'').toLowerCase(),r=f.r;if(!/^(küch
  const o=new THREE.Group();o.position.set(r[0]+r[2]/2,b0,r[1]+r[3]/2);o.rotation.y={s:0,n:Math.PI,e:Math.PI/2,w:-Math.PI/2}[front];
  const B=(a,b,e,col,x,y,z)=>{const m=box(a,b,e,col,x,y,z);o.add(m);return m},st=new THREE.MeshStandardMaterial({color:0xc4c8cc,roughness:.3,metalness:.55}),fz=D/2;
  const fronts=(fc,y0,y1,nf,hd)=>{const fm=new THREE.MeshStandardMaterial({color:new THREE.Color(fc),roughness:.4}),cw=W/nf;for(let i=0;i<nf;i++){const x=-W/2+cw*(i+.5);B(cw-.4,y1-y0-.4,1.8,fm,x,(y0+y1)/2,fz-.9);if(hd==='v'){const hx=nf==1?x+cw/2-5:(i%2==0?x+cw/2-5:x-cw/2+5);B(1.2,30,1.2,st,hx,Math.min(110,(y0+y1)/2),fz+2.2);[-13,13].forEach(dy=>B(1,1,2,st,hx,Math.min(110,(y0+y1)/2)+dy,fz+1))}else if(hd==='h'){B(Math.min(30,cw*.5),1.2,1.2,st,x,y1-6,fz+2.2);[-1,1].forEach(s=>B(1,1,2,st,x+s*Math.min(13,cw*.22),y1-6,fz+1))}}};
- if(n.startsWith('leuchte')&&/panel/.test(n)){const fr=new THREE.MeshStandardMaterial({color:0xf2f2f0,roughness:.35,metalness:.2}),t=1.4;B(W,t,D,fr,0,t/2,0);const df=new THREE.Mesh(new THREE.BoxGeometry(W-2.4,.3,D-2.4),new THREE.MeshBasicMaterial({color:0xfffaf2}));df.position.y=-.1;o.add(df);
+ if(n.startsWith('leuchte')&&/panel/.test(n)){const fr=new THREE.MeshStandardMaterial({color:0xf2f2f0,roughness:.35,metalness:.2}),t=1.4;B(W,t,D,fr,0,t/2,0);const df=new THREE.Mesh(new THREE.BoxGeometry(W-2.4,.3,D-2.4),new THREE.MeshBasicMaterial({color:0xfffaf2}));df.name='LED';df.position.y=-.1;o.add(df);
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,Math.max(.5,H-t),4),mat('#9a9a9a'));c.position.set(a*(W/2-3),t+(H-t)/2,b*(D/2-3));o.add(c);const rs=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,1.4,10),mat('#d8d8d6'));rs.position.set(a*(W/2-3),H-.7,b*(D/2-3));o.add(rs)});
   const nx=Math.max(1,Math.round(W/70)),nz=Math.max(1,Math.round(D/70)),pi=.5/(nx*nz)*(W*D/3600);for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const pl2=new THREE.PointLight(0xfff6ea,Math.min(.6,pi),460,1.4);pl2.position.set(-W/2+W*(i+.5)/nx,-14,-D/2+D*(j+.5)/nz);o.add(pl2)}return o}
- if(n.startsWith('leuchte')){const al=new THREE.MeshStandardMaterial({color:new THREE.Color(f.c||'#1c1c1c'),roughness:.35,metalness:.5});B(W,3,D,al,0,1.75,0);const df=new THREE.Mesh(new THREE.BoxGeometry(W-1,.5,D-1),new THREE.MeshBasicMaterial({color:0xfffbf0}));df.position.y=.25;o.add(df);B(1,3.1,D+.2,mat('#3a3a3a'),-W/2+.5,1.75,0);B(1,3.1,D+.2,mat('#3a3a3a'),W/2-.5,1.75,0);
+ if(n.startsWith('leuchte')){const al=new THREE.MeshStandardMaterial({color:new THREE.Color(f.c||'#1c1c1c'),roughness:.35,metalness:.5});B(W,3,D,al,0,1.75,0);const df=new THREE.Mesh(new THREE.BoxGeometry(W-1,.5,D-1),new THREE.MeshBasicMaterial({color:0xfffbf0}));df.name='LED';df.position.y=.25;o.add(df);B(1,3.1,D+.2,mat('#3a3a3a'),-W/2+.5,1.75,0);B(1,3.1,D+.2,mat('#3a3a3a'),W/2-.5,1.75,0);
   [-1,1].forEach(s2=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,H-3.5,4),mat('#222'));c.position.set(s2*W*.4,3.5+(H-3.5)/2,0);o.add(c);const rs=new THREE.Mesh(new THREE.CylinderGeometry(3,3,1,16),mat('#f2f2f0'));rs.position.set(s2*W*.4,H-.5,0);o.add(rs)});
   const nl=Math.max(2,Math.round(W/70));for(let k=0;k<nl;k++){const pl2=new THREE.PointLight(0xfff0d8,.75/nl,420,1.4);pl2.position.set(-W/2+W*(k+.5)/nl,-12,0);o.add(pl2)}const gl=new THREE.Mesh(new THREE.BoxGeometry(W-1,.3,D+3),new THREE.MeshBasicMaterial({color:0xfff6e4,transparent:true,opacity:.35}));gl.position.y=-.1;o.add(gl);return o}
  if(n.startsWith('heizk')){const g=new THREE.MeshStandardMaterial({color:new THREE.Color(f.c||'#f2f2f0'),roughness:.45}),tx=gTex('rib').clone();tx.needsUpdate=true;tx.repeat.set(W/4.5,1);const rm=new THREE.MeshStandardMaterial({color:new THREE.Color(f.c||'#f2f2f0'),map:tx,roughness:.45}),y0=Math.min(4,H*.15);
@@ -917,7 +930,13 @@ function built3d(f,b0,top,hh){const n=(f.n||'').toLowerCase(),r=f.r;if(!/^(küch
     if(f.parts&&zs===1){const np=Math.max(1,Math.round(L/60)),pw=L/np;for(let j=0;j<np;j++)B(pw-.3,H-pl-.3,1.2,bm,xc-L/2+pw*(j+.5),pl+(H-pl)/2,-(D/2-.6))}return}
    const one=p.full||/putz/i.test(p.n||''),ys=one?105:pl+(H-pl)*.55;for(let i=0;i<nf;i++){const x=xc-L/2+cw*(i+.5);if(one)B(cw-.4,H-pl-.4,1.8,fm,x,(pl+H)/2,zs*(D/2-.9));else{B(cw-.4,ys-pl-.4,1.8,fm,x,(pl+ys)/2,zs*(D/2-.9));B(cw-.4,H-ys-.4,1.8,fm,x,(ys+H)/2,zs*(D/2-.9))}const hx=nf==1?x+zs*(cw/2-12):(i%2==0?x+cw/2-12:x-cw/2+12);(one?[ys]:[ys-9,ys+9]).forEach(yh=>{const hb=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,16,10),st);hb.rotation.z=Math.PI/2;hb.position.set(hx,yh,zs*(D/2+2.4));o.add(hb);[-1,1].forEach(s3=>B(.9,.9,2.4,st,hx+s3*7,yh,zs*(D/2+1.2)))})}if(f.parts&&zs===1){const np=Math.max(1,Math.round(L/60)),pw=L/np;for(let j=0;j<np;j++)B(pw-.3,H-pl-.3,1.2,bm,xc-L/2+pw*(j+.5),pl+(H-pl)/2,-(D/2-.6))}});return o}
  return null}
-function furn(it){
+function setSun(cx,cz,R){if(!T)return;if(cx===undefined){const[x0,y0,x1,y1]=bounds();cx=(x0+x1)/2;cz=(y0+y1)/2;R=Math.max(x1-x0,y1-y0)}
+ if(T.hour==null){T.sun.position.set(cx-R*.4,R*1.2,cz-R*.6);T.sun.color.set(0xffffff);T.sun.intensity=.55}
+ else{const nA=rad(S.cfg.north||0),A=rad(180+(T.hour-12)*15),el=rad(Math.max(6,55*Math.sin(Math.PI*Math.min(1,Math.max(0,(T.hour-6)/14))))),hx=Math.sin(nA)*Math.cos(A)+Math.cos(nA)*Math.sin(A),hz=-Math.cos(nA)*Math.cos(A)+Math.sin(nA)*Math.sin(A);
+  T.sun.position.set(cx+hx*R*1.4*Math.cos(el),R*1.4*Math.sin(el)+50,cz+hz*R*1.4*Math.cos(el));T.sun.color.set(el<rad(18)?0xffcf9a:0xfff8ee);T.sun.intensity=.4+.25*Math.sin(el)}
+ T.sun.target.position.set(cx,0,cz);if(T)T.draw()}
+const GM={};function loadModel(it,o){const src=String(it.model).startsWith('/')?it.model:blobURL(it.model);(GM[src]=GM[src]||new Promise((res,rej)=>new THREE.GLTFLoader().load(src,g=>res(g.scene),undefined,rej))).then(sc0=>{const m=sc0.clone(true),bb=new THREE.Box3().setFromObject(m),sz=bb.getSize(new THREE.Vector3());m.scale.set(it.w/(sz.x||1),Math.max(1,it.h)/(sz.y||1),it.d/(sz.z||1));const b2=new THREE.Box3().setFromObject(m),c2=b2.getCenter(new THREE.Vector3());m.position.set(-c2.x,-b2.min.y,-c2.z);m.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});o.add(m);if(T)T.draw()}).catch(()=>{o.add(box(it.w,Math.max(1,it.h),it.d,it.c||C.wood,0,Math.max(1,it.h)/2,0));if(T)T.draw()})}
+function furn(it){if(it.model&&window.THREE&&THREE.GLTFLoader){const o=new THREE.Group();loadModel(it,o);return o}
  const o=new THREE.Group(),w=it.w,d=it.d,h=Math.max(1,it.h),c=it.c||C.wood,n=(it.n||'').toLowerCase();
  const B=(a,b,e,col,x,y,z)=>{const m=box(a,b,e,col,x,y,z);o.add(m);return m};
  const dk=shade(c,-.22),lt=shade(c,.08),metal='#9aa0a6';
@@ -1107,7 +1126,7 @@ function furn(it){
   else{const nr=roll?3:H>45?3:2,fh=H/nr;for(let i=0;i<nr;i++){const y=pl+fh*(i+.5);B(w-1,fh-.6,1.6,wm2,0,y,fz-.5);if(roll)B(12,1.2,1.2,'#9aa0a6',0,y+fh/2-4,fz+1.2);else{const k=new THREE.Mesh(new THREE.SphereGeometry(1.4,10,8),kn);k.position.set(0,y,fz+1);o.add(k)}}}return o}
  B(w,h,d,c,0,h/2,0);return o
 }
-const TM={};function texMat(src,rough){if(TM[src])return TM[src];const t=new THREE.TextureLoader().load(src,()=>{if(T)T.draw()});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if('colorSpace'in t)t.colorSpace=THREE.SRGBColorSpace;else t.encoding=THREE.sRGBEncoding;return TM[src]=new THREE.MeshStandardMaterial({map:t,roughness:rough})}
+const TM={};function texMat(src,rough){if(TM[src])return TM[src];const t=new THREE.TextureLoader().load(src,()=>{if(T)T.draw()});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if('colorSpace'in t)t.colorSpace=THREE.SRGBColorSpace;else t.encoding=THREE.sRGBEncoding;return TM[src]=new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.35,roughness:rough,envMapIntensity:.7})}
 let PQ=null;
 function parquet(){if(PQ)return PQ;const cv=document.createElement('canvas');cv.width=cv.height=512;const x=cv.getContext('2d');const R=rnd('parkett');for(let r=0;r<8;r++){let off=-R()*256;while(off<512){const l=140+R()*200,l2=Math.min(l,512-off);x.fillStyle=`hsl(${30+R()*6},${38+R()*10}%,${52+R()*10}%)`;x.fillRect(off,r*64,l2,64);x.fillStyle='#0000001a';x.fillRect(off,r*64,1.5,64);off+=l}x.fillStyle='#00000024';x.fillRect(0,r*64,512,1.5)}const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if('colorSpace'in t)t.colorSpace=THREE.SRGBColorSpace;else t.encoding=THREE.sRGBEncoding;PQ=new THREE.MeshStandardMaterial({map:t,roughness:.75});return PQ}
 const WK={on:false,yaw:0,pitch:0,x:0,z:0,y:160,keys:{}};
@@ -1223,7 +1242,7 @@ function renderInv(){const f=$('#ifilt').value,inV=new Set(items().map(i=>i.id))
 $('#ifilt').onchange=()=>renderInv();
 $('#inv').addEventListener('change',e=>{const s2=e.target.closest('[data-ist]');if(!s2)return;const q=S.inv.find(x=>x.id===s2.dataset.ist);if(q){q.status=s2.value;saveInv();render()}});
 $('#inv').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.iplace){const q=S.inv.find(x=>x.id===b.dataset.iplace);if(!q||items().some(i=>i.id===q.id))return;add({id:q.id,n:q.n,w:q.w,d:q.d,h:q.h,k:q.k||'rect',f:q.f||0,c:q.c||C.wood,z0:q.z0||0,r:0,x:0,y:0});setupDone('inv')}
+ if(b.dataset.iplace){const q=S.inv.find(x=>x.id===b.dataset.iplace);if(!q||items().some(i=>i.id===q.id))return;add({id:q.id,n:q.n,w:q.w,d:q.d,h:q.h,k:q.k||'rect',f:q.f||0,c:q.c||C.wood,z0:q.z0||0,r:0,x:0,y:0,...(q.model?{model:q.model}:{})});setupDone('inv')}
  if(b.dataset.ishow){sel=b.dataset.ishow;selWall=null;if(is3d)set3d(false);const it=items().find(i=>i.id===sel);if(it){const{W,H}=size();view.x=it.x-W*view.s/2;view.y=it.y-H*view.s/2}render()}
  if(b.dataset.iph){$('#iphfile').dataset.t=b.dataset.iph;$('#iphfile').click()}});
 $('#iphfile').onchange=async e=>{const f=e.target.files[0],id=e.target.dataset.t;e.target.value='';if(!f||!AS)return;toast('Foto wird hochgeladen …');try{const r=await AS.upload(f);const q=S.inv.find(x=>x.id===id);if(q){q.photo=r.id;saveInv();render();toast('Foto gespeichert.')}}catch(err){toast(err&&err.message?err.message:'Hochladen nicht möglich.')}};
@@ -1331,6 +1350,132 @@ $('#xZug').onclick=()=>{const its=items().filter(i=>i.k!=='door'&&i.k!=='rug'||i
 $('#xKauf').onclick=()=>{const invIds=new Set(S.inv.map(q=>q.id)),g=st=>S.inv.filter(q=>(q.status||'mit')===st).map(q=>'[  ]  '+q.n+'   '+dims(q));
  const neu=items().filter(i=>!invIds.has(i.id)&&i.k!=='door').map(i=>'[  ]  '+i.n+'   '+dims(i)+(roomOf(i.x,i.y)?'   – '+roomOf(i.x,i.y):''));
  pdfList('Kaufen / Verkaufen',[['Verkaufen',g('verkauf')],['Entsorgen',g('weg')],['Neu kaufen (Inventar)',g('kauf')],['Neu im Plan, nicht im Inventar',neu]],'Kaufen_Verkaufen_'+fileBase()+'_'+dstamp()+'.pdf')};
+
+/* ---------- Bildqualität & Export ---------- */
+$('#hour').oninput=e=>{if(!T)return;T.hour=+e.target.value;const h=Math.floor(T.hour),m=T.hour%1?'30':'00';$('#hourv').textContent=h+':'+m;setSun()};
+$('#north').onchange=e=>{S.cfg.north=num(e.target.value,0);commitCfg()};
+async function renderHQ(){const r=T.r,pr=r.getPixelRatio(),fov=T.cam.fov,hq=T.hq;
+ try{r.setPixelRatio(1);r.setSize(3840,2160,false);T.cam.aspect=16/9;if(WK.on)T.cam.fov=fovV(16/9);T.cam.updateProjectionMatrix();T.sizeComp();T.hq=true;T.draw();
+  const cv=document.createElement('canvas');cv.width=1920;cv.height=1080;const cx=cv.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(r.domElement,0,0,1920,1080);return await new Promise(res=>cv.toBlob(res,'image/png'))}
+ finally{T.hq=hq;r.setPixelRatio(Math.min(2,devicePixelRatio));T.resize();T.cam.fov=WK.on?fovV(T.cam.aspect):fov;T.cam.updateProjectionMatrix()}}
+$('#shot').onclick=async()=>{if(!T)return;toast('Bild wird gerechnet …');await new Promise(r=>setTimeout(r,50));const bl=await renderHQ();save('Bild_'+fileBase()+'_'+dstamp()+'.png',bl).then(()=>toast($('#xmsg').textContent))};
+$('#aiph').style.display=window.claude?'':'none';
+$('#aiph').onclick=async()=>{if(!T)return;let sm=null;try{sm=window.claude?await claude.use('sample'):null}catch(e){}if(!sm){toast('Claude ist in dieser Ansicht nicht verfügbar.');return}
+ toast('Bild wird gerechnet …');await new Promise(r=>setTimeout(r,50));const bl=await renderHQ(),fn='KI-Vorlage_'+fileBase()+'_'+dstamp()+'.png';
+ const sm1=document.createElement('canvas');{const im=await createImageBitmap(bl);sm1.width=1280;sm1.height=720;sm1.getContext('2d').drawImage(im,0,0,1280,720)}const small=await new Promise(r=>sm1.toBlob(r,'image/jpeg',.9));
+ toast('Claude schreibt die Bildbeschreibung …');let res;
+ try{res=await sm.json(`You see a 3D visualisation of an apartment interior (Swiss flat). Write prompts for AI image tools that turn this render into a photorealistic interior photograph WITHOUT changing the layout.
+Return ONLY JSON: {"prompt":"...","negative":"...","hinweis":"..."}
+- "prompt" (English, 80-140 words): photorealistic interior photography; keep the exact camera angle, room geometry, wall colours, window positions and every piece of furniture in the same place, size, colour and material; describe the visible furniture, materials (wood species, fabrics, metals, tiles, parquet), light (time of day, daylight from windows, LED lights), lens (e.g. 24mm, eye level), and mood. No people, no added decoration that is not in the image except subtle realistic details (slight textures, soft shadows).
+- "negative" (English, comma separated): things to avoid (distortion, extra furniture, changed layout, text, watermark, people, cartoon, CGI look).
+- "hinweis" (German, Swiss spelling without ß, max 2 sentences): what to watch out for in this particular image.`,{images:[small],modelTier:'default'})}
+ catch(e){toast(e&&e.code==='rate_limited'?'Claude ist gerade ausgelastet.':'Claude konnte keine Beschreibung schreiben.');res=null}
+ await save(fn,bl);
+ const d=$('#dlg'),f=$('#dlgf'),pr=res&&res.prompt?String(res.prompt):'',ng=res&&res.negative?String(res.negative):'';
+ f.innerHTML=`<h2 style="font-size:20px">KI-Foto vorbereiten</h2><p>Das Bild <b>${esc(fn)}</b> ist gespeichert. Lade es in einem KI-Bildprogramm hoch und gib die Beschreibung ein. Die KI macht daraus ein fotorealistisches Bild; sie kann dabei Details verändern.</p>
+ <label>Beschreibung (Prompt) <textarea name="p" rows="7">${esc(pr)}</textarea></label><label>Vermeiden (Negative Prompt) <textarea name="n" rows="3">${esc(ng)}</textarea></label>${res&&res.hinweis?`<p class="muted">${esc(res.hinweis)}</p>`:''}
+ <p class="muted" style="font-size:13px">So geht's: <b>ChatGPT</b> oder <b>Gemini</b>: Bild hochladen, «Mach daraus ein fotorealistisches Foto, Layout unverändert:» und die Beschreibung einfügen. <b>Adobe Firefly</b> / <b>Photoshop</b>: «Generatives Füllen» bzw. «Referenzbild». <b>Stable Diffusion</b> (ComfyUI/Automatic1111): img2img mit ControlNet (Canny oder Depth), Stärke 0.35–0.5, Beschreibung und Negative Prompt einfügen.</p>
+ <div class="row" style="justify-content:end"><button value="cp" type="submit" formnovalidate>Beschreibung kopieren</button><button value="ok" class="pri" type="submit">Schliessen</button></div>`;
+ d.onclose=async()=>{if(d.returnValue==='cp'){try{await navigator.clipboard.writeText(f.elements.p.value+(f.elements.n.value?'\n\nNegative prompt: '+f.elements.n.value:''));toast('Beschreibung kopiert.')}catch(e){toast('Kopieren nicht erlaubt: bitte im Feld markieren und kopieren.')}}};d.returnValue='';d.showModal()};
+$('#xGlb').onclick=async()=>{$('#xmsg').textContent='3D-Modell wird erstellt …';if(!is3d){await set3d(true);syncV()}if(!T||!THREE.GLTFExporter){$('#xmsg').textContent='3D-Export ist hier nicht verfügbar.';return}
+ EXPORTING=true;try{build3d()}finally{EXPORTING=false}
+ const P=S.apt==='main'?tourPath(TOURS.w[1]):roomsTour(),kf=[];for(let t=0;t<=P.T+1e-6;t+=1/6){const f=P.at(Math.min(t,P.T));kf.push([+t.toFixed(3),+f[0].toFixed(1),+(levelAt(f[0],f[1])+160).toFixed(1),+f[1].toFixed(1),+f[2].toFixed(2),+f[3].toFixed(2)])}
+ const texs=new Set();T.grp.traverse(q=>{if(q.material)[].concat(q.material).forEach(m=>['map','bumpMap','normalMap','roughnessMap','alphaMap','emissiveMap'].forEach(k=>{if(m[k])texs.add([m,k])}))});
+ for(let i=0;i<100&&[...texs].some(([m,k])=>!m[k].image||m[k].image.complete===false||(m[k].image.width===0));i++)await new Promise(r=>setTimeout(r,100));
+ texs.forEach(([m,k])=>{const im=m[k]&&m[k].image;if(!im||im.complete===false||!im.width){m[k]=null;m.needsUpdate=true}});
+ T.grp.name='Wohnung';T.grp.userData={wohnungsplaner:1,kamerafahrt:JSON.stringify(kf),fovH:FOVH,norden:S.cfg.north||0};
+ new THREE.GLTFExporter().parse(T.grp,res=>{T.grp.userData={};build3d();save('Wohnung_'+fileBase()+'_'+dstamp()+'.glb',new Blob([res],{type:'model/gltf-binary'}))},err=>{console.error('GLB',err);T.grp.userData={};build3d();$('#xmsg').textContent='Export fehlgeschlagen: '+((err&&err.message)||err)},{binary:true,onlyVisible:true,maxTextureSize:2048})};
+const BLENDER=`# Wohnungsplaner -> Blender (Cycles) · erstellt vom Wohnungsplaner
+# Anleitung:
+#  1. Im Wohnungsplaner unter Export «3D-Modell für Blender (GLB)» speichern.
+#  2. Blender 4.x öffnen, oben den Reiter «Scripting» wählen, dieses Skript öffnen.
+#  3. Unten bei GLB_DATEI den Pfad zur GLB-Datei eintragen, dann auf ▶ (Run Script) klicken.
+#  4. Kontrolle: Taste 0 (Kameraansicht), Z › «Rendered».
+#  5. Film: Menü Render › Render Animation (Strg+F12). Bild: Render › Render Image (F12).
+import bpy, json, math, os
+
+GLB_DATEI = r"C:\\Users\\Name\\Downloads\\Wohnung.glb"   # <- anpassen
+SAMPLES = 256            # mehr = weniger Rauschen, länger
+FPS = 30
+AUFLOESUNG = (1920, 1080)
+TAGESZEIT = 14.0         # 6 bis 21 Uhr
+NORDEN_GRAD = __NORTH__  # Richtung Norden im Plan, 0 = oben
+LED_STAERKE = 25.0
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=GLB_DATEI)
+sc = bpy.context.scene
+root = next((o for o in sc.objects if 'kamerafahrt' in o.keys()), None)
+if root is None:
+    raise SystemExit('Keine Kamerafahrt gefunden: bitte die GLB-Datei aus dem Wohnungsplaner verwenden.')
+root.scale = (0.01, 0.01, 0.01)   # Zentimeter -> Meter
+for o in [o for o in sc.objects if o.type == 'LIGHT']:
+    bpy.data.objects.remove(o, do_unlink=True)
+
+def neues_material(name, art):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    if art == 'led':
+        s = nt.nodes.new('ShaderNodeEmission'); s.inputs['Color'].default_value = (1.0, 0.94, 0.84, 1); s.inputs['Strength'].default_value = LED_STAERKE
+    else:
+        s = nt.nodes.new('ShaderNodeBsdfGlass'); s.inputs['Roughness'].default_value = 0.02; s.inputs['IOR'].default_value = 1.5
+    nt.links.new(s.outputs[0], out.inputs[0]); return m
+led, glas = neues_material('LED', 'led'), neues_material('Glas', 'glas')
+for o in sc.objects:
+    if o.type != 'MESH': continue
+    if o.name.startswith('LED'): o.data.materials.clear(); o.data.materials.append(led)
+    elif o.name.startswith('Glas'): o.data.materials.clear(); o.data.materials.append(glas)
+
+# Sonne und Himmel
+hoehe = math.radians(max(5.0, 55.0 * math.sin(math.pi * min(1, max(0, (TAGESZEIT - 6) / 14)))))
+azimut = math.radians(180 + (TAGESZEIT - 12) * 15 + NORDEN_GRAD)
+w = bpy.data.worlds.new('Himmel'); sc.world = w; w.use_nodes = True; nt = w.node_tree
+bg = nt.nodes['Background']
+try:
+    sky = nt.nodes.new('ShaderNodeTexSky'); sky.sky_type = 'NISHITA'; sky.sun_elevation = hoehe; sky.sun_rotation = azimut
+    nt.links.new(sky.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = 0.5
+except Exception:
+    bg.inputs[0].default_value = (0.8, 0.85, 0.9, 1)
+sl = bpy.data.lights.new('Sonne', 'SUN'); sl.energy = 3.0; sl.angle = math.radians(1.5)
+so = bpy.data.objects.new('Sonne', sl); sc.collection.objects.link(so)
+so.rotation_euler = (math.pi / 2 - hoehe, 0, azimut + math.pi)
+
+# Kamerafahrt
+kf = json.loads(root['kamerafahrt']); fovh = float(root.get('fovH', 100))
+cd = bpy.data.cameras.new('Kamera'); cd.sensor_fit = 'HORIZONTAL'; cd.angle = math.radians(min(120, fovh)); cd.clip_start = 0.05
+cam = bpy.data.objects.new('Kamera', cd); sc.collection.objects.link(cam); sc.camera = cam; cam.rotation_mode = 'XYZ'
+for t, x, y, z, yaw, pitch in kf:
+    f = 1 + round(t * FPS)
+    cam.location = (x * 0.01, -z * 0.01, y * 0.01)
+    cam.rotation_euler = (math.radians(90 + pitch), 0, math.radians(yaw))
+    cam.keyframe_insert('location', frame=f); cam.keyframe_insert('rotation_euler', frame=f)
+sc.frame_start = 1; sc.frame_end = 1 + round(kf[-1][0] * FPS); sc.frame_set(1)
+
+# Rendern
+sc.render.engine = 'CYCLES'; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = True
+try:
+    pr = bpy.context.preferences.addons['cycles'].preferences
+    for typ in ('OPTIX', 'CUDA', 'HIP', 'METAL', 'ONEAPI'):
+        try:
+            pr.compute_device_type = typ; pr.get_devices()
+            if any(d.type == typ for d in pr.devices):
+                for d in pr.devices: d.use = True
+                sc.cycles.device = 'GPU'; break
+        except Exception: pass
+except Exception: pass
+sc.render.resolution_x, sc.render.resolution_y = AUFLOESUNG; sc.render.fps = FPS
+for vt in ('AgX', 'Filmic'):
+    try: sc.view_settings.view_transform = vt; break
+    except Exception: pass
+ziel = os.path.join(os.path.dirname(GLB_DATEI), 'Rundgang_Blender_')
+try:
+    sc.render.image_settings.file_format = 'FFMPEG'; sc.render.ffmpeg.format = 'MPEG4'; sc.render.ffmpeg.codec = 'H264'; sc.render.ffmpeg.constant_rate_factor = 'HIGH'
+except Exception:
+    sc.render.image_settings.file_format = 'PNG'
+sc.render.filepath = ziel
+print('Fertig vorbereitet. Film: Render > Render Animation (Strg+F12). Ausgabe:', ziel)
+`;
+$('#xBl').onclick=()=>save('wohnungsplaner_blender_'+dstamp()+'.py',new Blob([BLENDER.replace('__NORTH__',String(S.cfg.north||0))],{type:'text/x-python'}));
 
 /* ---------- Sicherung ---------- */
 const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
