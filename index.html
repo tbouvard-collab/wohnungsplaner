@@ -965,9 +965,13 @@ function furn(it){
   B(w-4,1,1,ir,0,10,d/2-8);B(w-4,1,1,ir,0,sy-2,-d/2+7);const ns=5,sw=(d-10)/ns;for(let i=0;i<ns;i++)B(w,1.8,sw-1.5,ac,0,sy+.9,-d/2+6+sw*(i+.5));[h-5,h-17].forEach(y=>B(w+1,8,1.8,ac,0,y,-d/2+2));}else if(n.includes('ikea')){const sh='#141312',ed='#d9b98c',al=mat('#a9adb1'),sh3=(g,ww,hh)=>{g.add(box(ww,1.0,hh,ed,0,0,0));g.add(box(ww-.05,.3,hh-.05,sh,0,.6,0));g.add(box(ww-.05,.3,hh-.05,sh,0,-.6,0))};
   [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(([a,b])=>{const lg=new THREE.Mesh(new THREE.CylinderGeometry(1,1,sy-1.5,8),al);lg.position.set(a*(w/2-5),(sy-1.5)/2,b*(d/2-6));lg.rotation.z=a*.05;lg.rotation.x=-b*.05;lg.castShadow=true;o.add(lg)});
   B(w-10,1.4,1.4,'#a9adb1',0,sy-2,d/2-8);B(w-10,1.4,1.4,'#a9adb1',0,sy-2,-d/2+8);
-  const st=new THREE.Group();st.position.set(0,sy,2);sh3(st,w,d-4);st.rotation.x=.05;o.add(st);
-  const bkh=h-sy-4,bk=new THREE.Group();bk.position.set(0,sy+4+bkh/2,-d/2+3);bk.rotation.x=Math.PI/2-.12;sh3(bk,w*.94,bkh);o.add(bk);
-  const cv=new THREE.Group();cv.position.set(0,sy+2,-d/2+3.5);cv.rotation.x=Math.PI/4;sh3(cv,w*.97,6);o.add(cv);
+  {const t=1.3,R=7,tl=.17,pts=[],z0=d/2-2,zb=-d/2+R+3,yc=sy+R;for(let i=0;i<=6;i++)pts.push([z0-(z0-zb)*i/6,sy+1.4*(1-i/6)]);
+   for(let i=1;i<=12;i++){const a=-Math.PI/2-(Math.PI/2-tl)*i/12;pts.push([zb+R*Math.cos(a),yc+R*Math.sin(a)])}
+   const e=pts[pts.length-1],L=h-e[1];for(let i=1;i<=6;i++)pts.push([e[0]-Math.sin(tl)*L*i/6,e[1]+Math.cos(tl)*L*i/6]);
+   const nr=pts.map((p,i)=>{const q=pts[Math.max(0,i-1)],r=pts[Math.min(pts.length-1,i+1)],dz=r[0]-q[0],dy=r[1]-q[1],l=Math.hypot(dz,dy)||1;return[-dy/l,dz/l]});
+   const sp=new THREE.Shape();pts.forEach((p,i)=>{const x=p[0]+nr[i][0]*t/2,y=p[1]+nr[i][1]*t/2;i?sp.lineTo(x,y):sp.moveTo(x,y)});for(let i=pts.length-1;i>=0;i--)sp.lineTo(pts[i][0]-nr[i][0]*t/2,pts[i][1]-nr[i][1]*t/2);sp.closePath();
+   const gx=new THREE.ExtrudeGeometry(sp,{depth:w,bevelEnabled:true,bevelThickness:.4,bevelSize:.3,bevelSegments:2,curveSegments:4}),shell=new THREE.Mesh(gx,[mat(ed,{roughness:.6}),mat(sh,{roughness:.55})]);
+   shell.rotation.y=-Math.PI/2;shell.position.x=w/2;shell.castShadow=true;shell.receiveShadow=true;o.add(shell)}
  }else{const cm=wMat(real(c,'#b98d5f'),.5);legs(sy,3,3,cm);B(w,4,d,cm,0,sy,0);B(w,h-sy,4,cm,0,sy+(h-sy)/2,-d/2+2)}return o}
  if(n.includes('korpus 60')){const W=texMat('nussbaum.jpg',.55),rl=7,H=h-rl,bk='#111',st=new THREE.MeshStandardMaterial({color:0x2a2c2e,roughness:.35,metalness:.6});
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>{const wh=new THREE.Mesh(new THREE.CylinderGeometry(3,3,2.5,14),mat('#888c90'));wh.rotation.z=Math.PI/2;wh.position.set(a*(w/2-8),3,b*(d/2-8));o.add(wh);B(4,3,4,'#666',a*(w/2-8),6,b*(d/2-8))});
