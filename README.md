@@ -28,18 +28,19 @@ Nach dem ersten Öffnen funktioniert die App auch ohne Internet.
    4. Einbauten setzen
    5. Möbel platzieren
 4. **Inventar:** Hier stehen die eigenen Möbel, gemeinsam für alle Wohnungen. Pro Möbel gibt es einen Status: mitnehmen, verkaufen, entsorgen oder neu kaufen.
-5. **Export:**
+5. **Teilen & Export** (Menü oben rechts):
    - PDF-Plan 1:50
    - Bild
    - Zügelliste
    - Liste zum Kaufen und Verkaufen
-   - Video vom Rundgang (in der 3D-Ansicht)
+   - Video vom Rundgang
 
 ## Bildqualität und externe Programme
 
-- **3D-Ansicht:** Unter «Tageszeit» stellst du den Sonnenstand ein. Damit die Sonne aus der richtigen Richtung kommt, trägst du im Abschnitt «Grundriss» bei «Norden im Plan» ein, wo im Plan Norden liegt.
-- **Bild (hohe Qualität):** speichert die aktuelle Ansicht als PNG in Full HD.
-- **3D-Modell für Blender (GLB)** und **Blender-Skript** (unter «Export»): Damit öffnest du die ganze Wohnung samt Kamerafahrt in [Blender](https://www.blender.org/) und renderst sie fotorealistisch mit Cycles. So geht's:
+- **Ansichten:** Oben links wählst du 2D, 3D oder «Rundgang ▾». Im Rundgang-Menü wählst du direkt den Raum, in dem du startest.
+- **3D und Rundgang:** Unten links stellst du die «Tageszeit» ein (bis 23 Uhr, mit Nachtbeleuchtung). In 3D gibt es dort die «Wandhöhe», im Rundgang den «Sichtwinkel» (auch mit dem Mausrad). Damit die Sonne aus der richtigen Richtung kommt, trägst du unter «Wohnung › Grundriss einrichten» bei «Norden im Plan» ein, wo im Plan Norden liegt.
+- **3D-Ansicht als Bild (PNG)** (unter «Teilen & Export»): speichert die aktuelle Ansicht als PNG in Full HD.
+- **3D-Modell für Blender (GLB)** und **Blender-Skript** (unter «Teilen & Export › Für Profis»): Damit öffnest du die ganze Wohnung samt Kamerafahrt in [Blender](https://www.blender.org/) und renderst sie fotorealistisch mit Cycles. So geht's:
   1. Das Skript in Blender im Reiter «Scripting» öffnen.
   2. Im Skript den Pfad zur GLB-Datei eintragen.
   3. Das Skript ausführen.
@@ -50,8 +51,8 @@ Nach dem ersten Öffnen funktioniert die App auch ohne Internet.
 
 Die Daten liegen nur im Browser des jeweiligen Geräts. Löscht man die Browserdaten, sind sie weg. Deshalb:
 
-- **Export › «Sicherung speichern»** legt eine Datei `Wohnungsplaner_Sicherung_JJJJ_MM_TT.json` ab.
-- **Export › «Sicherung laden»** spielt sie wieder ein, auch auf einem anderen Gerät.
+- **Teilen & Export › «Sicherung speichern»** legt eine Datei `Wohnungsplaner_Sicherung_JJJJ_MM_TT.json` ab.
+- **Teilen & Export › «Sicherung laden»** spielt sie wieder ein, auch auf einem anderen Gerät.
 
 ## Selbst veröffentlichen (GitHub Pages)
 
