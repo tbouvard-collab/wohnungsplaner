@@ -1088,6 +1088,10 @@ function furn(it){if(it.model&&window.THREE&&THREE.GLTFLoader){const o=new THREE
  const dk=shade(c,-.22),lt=shade(c,.08),metal='#9aa0a6';
  const legs=(lh,inset,th,col)=>[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>B(th,lh,th,col,a*(w/2-inset),lh/2,b*(d/2-inset)));
  const seams=(nd,y0,y1)=>{for(let i=1;i<nd;i++)B(.6,y1-y0-4,.6,dk,-w/2+i*w/nd,(y0+y1)/2,d/2+.3);for(let i=0;i<nd;i++){const x=-w/2+(i+.5)*w/nd+(i%2?-1:1)*(w/nd/2-6);B(1.4,Math.min(30,(y1-y0)*.25),1.6,metal,x,(y0+y1)/2,d/2+1)}};
+ if(/kd-\d+a1/.test(n)){const tl=6*Math.PI/180,zf=d/2-5,g=new THREE.Group();g.position.set(0,0,zf);g.rotation.x=-tl;o.add(g);
+  g.add(box(w,h,.6,'#0b0c0e',0,h/2,0));g.add(box(w*.7,3.5,1.2,'#2a2b2d',0,h*.55,-1));
+  const yt=h*.85,zt=zf-yt*Math.tan(tl)-2.5,zb=-d/2+2,L=Math.hypot(yt,zt-zb),a=Math.atan2(zt-zb,yt),sg=new THREE.Group();sg.position.set(0,0,zb);sg.rotation.x=a;o.add(sg);
+  sg.add(box(Math.min(47,w*.38),L,4,'#55585c',0,L/2,0));return o}
  if(it.k==='rug'){B(w,1,d,c,0,.5,0).castShadow=false;return o}
  if(it.k==='round'){const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.42,Math.min(h,45),32),mat('#6d6a66'));m.scale.set(w,1,d);m.position.y=Math.min(h,45)/2;m.castShadow=true;o.add(m);if(h>45){const f=new THREE.Mesh(new THREE.SphereGeometry(.5,16,12),mat('#4f7942'));f.scale.set(w*1.3,h-40,d*1.3);f.position.y=45+(h-45)/2;f.castShadow=true;o.add(f)}return o}
  if(it.k==='bed'&&(n.includes('140×220'))){const fw=wMat('#e3c39a',.5),lh=14,rh=15,ft=8;[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>B(8,lh,8,fw,a*(w/2-4),lh/2,b*(d/2-4)));
